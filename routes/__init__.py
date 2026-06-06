@@ -1,0 +1,1 @@
+from routes import device_routes, data_routes, alert_routes, command_routes, auth_routes, dashboard_routes

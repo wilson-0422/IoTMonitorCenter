@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}注册设备 - IoT Monitor Center{% endblock %}
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <h2><i class="bi bi-plus-lg"></i> 注册新设备</h2>
+    </div>
+    <div class="col-auto">
+        <a href="/devices" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> 返回列表
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form id="createDeviceForm">
+                    <div class="mb-3">
+                        <label class="form-label">设备名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="name" required placeholder="例如：车间A温度传感器01">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">序列号 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="serial_number" required placeholder="设备唯一序列号">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">设备类型</label>
+                        <select class="form-select" name="device_type">
+                            {% for t in device_types %}
+                            <option value="{{ t[0] }}">{{ t[1] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">位置</label>
+                        <input type="text" class="form-control" name="location" placeholder="例如：A栋-3楼-机房">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">IP 地址</label>
+                        <input type="text" class="form-control" name="ip_address" placeholder="例如：192.168.1.100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">MAC 地址</label>
+                        <input type="text" class="form-control" name="mac_address" placeholder="例如：AA:BB:CC:DD:EE:FF">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">固件版本</label>
+                        <input type="text" class="form-control" name="firmware_version" value="1.0.0">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" name="description" rows="3" placeholder="设备描述信息"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> 注册设备
+                    </button>
+                </form>
+                <div id="createResult" class="mt-3" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('createDeviceForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var form = this;
+    var formData = new FormData(form);
+    var resultDiv = document.getElementById('createResult');
+    try {
+        var resp = await fetch('/devices/api/create', { method: 'POST', body: formData });
+        var data = await resp.json();
+        resultDiv.style.display = 'block';
+        if (resp.ok) {
+            resultDiv.innerHTML = '<div class="alert alert-success">' + data.message + ' <a href="/devices/' + data.id + '">查看详情</a> | <a href="/devices">返回列表</a></div>';
+            form.reset();
+        } else {
+            resultDiv.innerHTML = '<div class="alert alert-danger">' + (data.detail || '创建失败') + '</div>';
+        }
+    } catch (err) {
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="alert alert-danger">网络错误: ' + err.message + '</div>';
+    }
+});
+</script>
+{% endblock %}

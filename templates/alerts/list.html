@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}告警记录 - IoT Monitor Center{% endblock %}
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <h2><i class="bi bi-exclamation-triangle"></i> 告警记录</h2>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2">
+            <div class="col-md-3">
+                <select class="form-select" name="status">
+                    <option value="">全部状态</option>
+                    <option value="triggered" {% if status == 'triggered' %}selected{% endif %}>已触发</option>
+                    <option value="acknowledged" {% if status == 'acknowledged' %}selected{% endif %}>已确认</option>
+                    <option value="resolved" {% if status == 'resolved' %}selected{% endif %}>已解决</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" name="severity">
+                    <option value="">全部严重度</option>
+                    {% for s in severities %}
+                    <option value="{{ s[0] }}" {% if severity == s[0] %}selected{% endif %}>{{ s[1] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-search"></i> 筛选
+                </button>
+            </div>
+            <div class="col-md-1">
+                <a href="/alerts" class="btn btn-outline-danger w-100">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>设备</th>
+                        <th>规则</th>
+                        <th>指标</th>
+                        <th>条件</th>
+                        <th>严重度</th>
+                        <th>状态</th>
+                        <th>触发时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in alerts %}
+                    <tr>
+                        <td>{{ item.log.id }}</td>
+                        <td>{{ item.device_name }}</td>
+                        <td>{{ item.rule_name }}</td>
+                        <td>{{ item.log.metric_name }}={{ item.log.metric_value }}</td>
+                        <td>{{ item.log.condition }} {{ item.log.threshold }}</td>
+                        <td>
+                            {% if item.log.severity == 'critical' %}
+                            <span class="badge bg-danger">严重</span>
+                            {% elif item.log.severity == 'warning' %}
+                            <span class="badge bg-warning">警告</span>
+                            {% else %}
+                            <span class="badge bg-info">信息</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.log.status == 'triggered' %}
+                            <span class="badge bg-danger">已触发</span>
+                            {% elif item.log.status == 'acknowledged' %}
+                            <span class="badge bg-warning">已确认</span>
+                            {% elif item.log.status == 'resolved' %}
+                            <span class="badge bg-success">已解决</span>
+                            {% endif %}
+                        </td>
+                        <td><small>{{ item.log.triggered_at.strftime('%Y-%m-%d %H:%M:%S') }}</small></td>
+                        <td>
+                            {% if item.log.status == 'triggered' %}
+                            <button class="btn btn-sm btn-warning" onclick="acknowledgeAlert({{ item.log.id }})">确认</button>
+                            <button class="btn btn-sm btn-success" onclick="resolveAlert({{ item.log.id }})">解决</button>
+                            {% elif item.log.status == 'acknowledged' %}
+                            <button class="btn btn-sm btn-success" onclick="resolveAlert({{ item.log.id }})">解决</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">暂无告警记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-3">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page-1 }}&status={{ status }}&severity={{ severity }}">上一页</a>
+        </li>
+        {% for p in range(1, pages+1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&status={{ status }}&severity={{ severity }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page >= pages %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page+1 }}&status={{ status }}&severity={{ severity }}">下一页</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function acknowledgeAlert(id) {
+    var form = new FormData();
+    try {
+        var resp = await fetch('/alerts/api/logs/' + id + '/acknowledge', { method: 'POST', body: form });
+        if (resp.ok) location.reload();
+    } catch (err) {}
+}
+async function resolveAlert(id) {
+    var form = new FormData();
+    try {
+        var resp = await fetch('/alerts/api/logs/' + id + '/resolve', { method: 'POST', body: form });
+        if (resp.ok) location.reload();
+    } catch (err) {}
+}
+</script>
+{% endblock %}

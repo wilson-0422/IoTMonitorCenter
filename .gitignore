@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.sqlite
+.env
+.DS_Store
+patch/
+*.log
+static/uploads/*
+!static/uploads/.gitkeep
+media/*
+!media/.gitkeep
+*.egg-info/
+.venv/
+venv/

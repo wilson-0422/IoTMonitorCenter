@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}{{ device.name }} - 设备详情{% endblock %}
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <h2><i class="bi bi-cpu"></i> {{ device.name }}</h2>
+    </div>
+    <div class="col-auto">
+        <a href="/devices" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> 返回列表
+        </a>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">设备信息</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr><td class="text-muted" width="120">ID</td><td>{{ device.id }}</td></tr>
+                    <tr><td class="text-muted">名称</td><td>{{ device.name }}</td></tr>
+                    <tr><td class="text-muted">序列号</td><td><code>{{ device.serial_number }}</code></td></tr>
+                    <tr><td class="text-muted">类型</td><td><span class="badge bg-secondary">{{ device.device_type }}</span></td></tr>
+                    <tr><td class="text-muted">位置</td><td>{{ device.location or '-' }}</td></tr>
+                    <tr><td class="text-muted">状态</td>
+                        <td>
+                            <select class="form-select form-select-sm d-inline-block w-auto" id="deviceStatus" onchange="updateStatus()">
+                                {% for s in statuses %}
+                                <option value="{{ s[0] }}" {% if device.status == s[0] %}selected{% endif %}>{{ s[1] }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    <tr><td class="text-muted">IP 地址</td><td>{{ device.ip_address or '-' }}</td></tr>
+                    <tr><td class="text-muted">MAC 地址</td><td>{{ device.mac_address or '-' }}</td></tr>
+                    <tr><td class="text-muted">固件版本</td><td>{{ device.firmware_version }}</td></tr>
+                    <tr><td class="text-muted">描述</td><td>{{ device.description or '-' }}</td></tr>
+                    <tr><td class="text-muted">创建时间</td><td>{{ device.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td></tr>
+                    <tr><td class="text-muted">最后在线</td><td>{{ device.last_online_at.strftime('%Y-%m-%d %H:%M:%S') if device.last_online_at else '从未在线' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">实时数据</h5>
+            </div>
+            <div class="card-body">
+                {% if latest_data %}
+                <div class="row">
+                    {% for metric, info in latest_data.items() %}
+                    <div class="col-6 mb-3">
+                        <div class="border rounded p-3 text-center">
+                            <div class="text-muted small">{{ metric }}</div>
+                            <div class="fs-3 fw-bold">{{ info.value }}</div>
+                            <div class="text-muted small">{{ info.unit }}</div>
+                            <div class="text-muted small">{{ info.time.strftime('%H:%M:%S') }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-4">暂无数据</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if metrics %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-graph-up"></i> 数据可视化</h5>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="chartMetric" style="width:auto;">
+                        {% for m in metrics %}
+                        <option value="{{ m }}">{{ m }}</option>
+                        {% endfor %}
+                    </select>
+                    <select class="form-select form-select-sm" id="chartInterval" style="width:auto;">
+                        <option value="1h">1小时</option>
+                        <option value="5m">5分钟</option>
+                    </select>
+                    <select class="form-select form-select-sm" id="chartHours" style="width:auto;">
+                        <option value="1">1小时</option>
+                        <option value="6">6小时</option>
+                        <option value="24" selected>24小时</option>
+                        <option value="72">3天</option>
+                        <option value="168">7天</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body">
+                <canvas id="dataChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-terminal"></i> 发送指令</h5>
+            </div>
+            <div class="card-body">
+                <form id="commandForm" class="row g-2">
+                    <div class="col-md-3">
+                        <select class="form-select" name="command_type" required>
+                            <option value="">选择指令类型</option>
+                            <option value="restart">重启设备</option>
+                            <option value="shutdown">关闭设备</option>
+                            <option value="update_firmware">固件升级</option>
+                            <option value="set_config">配置更新</option>
+                            <option value="get_status">获取状态</option>
+                            <option value="calibrate">校准</option>
+                            <option value="reset">恢复出厂设置</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <input type="text" class="form-control" name="payload" placeholder='JSON 参数，如 {"key":"value"}' value="{}">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> 发送
+                        </button>
+                    </div>
+                </form>
+                <div id="commandResult" class="mt-3" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/device-detail.js"></script>
+<script>
+var deviceId = {{ device.id }};
+var metrics = {{ metrics | tojson }};
+
+initDetailChart(deviceId, metrics);
+
+document.getElementById('commandForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var form = new FormData(this);
+    form.append('device_id', deviceId);
+    var resultDiv = document.getElementById('commandResult');
+    try {
+        var resp = await fetch('/commands/api/send', { method: 'POST', body: form });
+        var data = await resp.json();
+        resultDiv.style.display = 'block';
+        if (resp.ok) {
+            resultDiv.innerHTML = '<div class="alert alert-success">' + data.message + ' (ID: ' + data.id + ')</div>';
+        } else {
+            resultDiv.innerHTML = '<div class="alert alert-danger">' + (data.detail || '发送失败') + '</div>';
+        }
+    } catch (err) {
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="alert alert-danger">错误: ' + err.message + '</div>';
+    }
+});
+
+async function updateStatus() {
+    var status = document.getElementById('deviceStatus').value;
+    var form = new FormData();
+    form.append('status', status);
+    try {
+        await fetch('/devices/api/{{ device.id }}/update', { method: 'POST', body: form });
+    } catch (err) {}
+}
+</script>
+{% endblock %}
